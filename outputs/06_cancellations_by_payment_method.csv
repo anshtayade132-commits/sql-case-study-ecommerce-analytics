@@ -1,0 +1,6 @@
+payment_method,orders,cancelled_orders,cancel_rate_pct,cancelled_value
+COD,1655,266,16.1,595978.0
+NetBanking,374,18,4.8,61486.0
+Card,1528,57,3.7,89603.0
+Wallet,653,23,3.5,36481.0
+UPI,3539,105,3.0,203097.0

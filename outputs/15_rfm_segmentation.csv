@@ -1,0 +1,6 @@
+segment,customers,pct_of_customers,revenue,pct_of_revenue,avg_spend,avg_days_since_last_order
+1 Champions,497,11.5,3845507.0,24.8,7737.0,75.0
+2 At-risk loyal,227,5.3,1837123.0,11.9,8093.0,356.0
+3 Potential loyalists,533,12.4,2330273.0,15.0,4372.0,88.0
+4 Recent one-time buyers,1126,26.1,2389618.0,15.4,2122.0,95.0
+5 Lapsed / low engagement,1931,44.8,5091197.0,32.9,2637.0,427.0

@@ -1,0 +1,19 @@
+category,rank_in_category,product_name,revenue,share_of_category_pct
+Beauty,1,Perfume,397768.0,23.1
+Beauty,2,Face Serum,244654.0,14.2
+Beauty,3,Sunscreen SPF 50,202746.0,11.8
+Books,1,Exam Prep Guide,109254.0,20.1
+Books,2,Cookbook,64845.0,11.9
+Books,3,Comics Pack,62723.0,11.6
+Electronics,1,Smartphone 5G,3031932.0,57.9
+Electronics,2,Smartwatch,581534.0,11.1
+Electronics,3,Bluetooth Speaker,397469.0,7.6
+Fashion,1,Running Shoes,928041.0,21.1
+Fashion,2,Kurta Set,637116.0,14.5
+Fashion,3,Backpack,543980.0,12.3
+Grocery,1,Dry Fruit Mix,190058.0,18.3
+Grocery,2,Basmati Rice 5kg,177923.0,17.1
+Grocery,3,Almonds 500g,151085.0,14.5
+Home,1,Dinner Set,675539.0,26.5
+Home,2,Cookware Set,557652.0,21.9
+Home,3,Bedsheet Set,279607.0,11.0

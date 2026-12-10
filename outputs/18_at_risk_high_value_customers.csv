@@ -1,0 +1,21 @@
+customer_id,city,acquisition_channel,orders,lifetime_revenue,last_order_date,days_since_last_order,total_customers_on_list
+1824,Pune,Organic Search,4,60241.0,2024-09-06,481,1041
+5710,Hyderabad,Organic Search,2,58402.0,2025-04-11,264,1041
+3942,Hyderabad,Influencer,2,56053.0,2024-07-29,520,1041
+4139,Hyderabad,Paid Search,2,54141.0,2025-07-26,158,1041
+721,Delhi,Organic Search,8,47628.0,2024-12-10,386,1041
+4884,Delhi,Paid Social,2,46731.0,2025-02-26,308,1041
+2898,Mumbai,Organic Search,4,44471.0,2024-11-13,413,1041
+2564,Pune,Referral,4,43556.0,2024-07-05,544,1041
+4501,Mumbai,Organic Search,4,41346.0,2024-11-28,398,1041
+2028,Hyderabad,Paid Search,2,40094.0,2025-01-19,346,1041
+4200,Mumbai,Referral,3,39923.0,2025-08-27,126,1041
+1882,Delhi,Referral,2,39815.0,2025-09-28,94,1041
+5682,Delhi,Referral,6,31124.0,2025-02-18,316,1041
+65,Ahmedabad,Paid Search,6,30283.0,2025-09-09,113,1041
+3029,Chennai,Organic Search,4,27892.0,2025-07-31,153,1041
+1419,Hyderabad,Organic Search,3,27460.0,2025-03-30,276,1041
+1914,Ahmedabad,Referral,4,27198.0,2025-09-10,112,1041
+2375,Delhi,Referral,2,26278.0,2025-06-05,209,1041
+5996,Bengaluru,Organic Search,3,26100.0,2024-10-30,427,1041
+401,Mumbai,Organic Search,6,25880.0,2025-09-21,101,1041

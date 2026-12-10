@@ -1,0 +1,6 @@
+frequency_bucket,customers,pct_of_customers,revenue,pct_of_revenue
+1 order,2627,60.9,5581814.0,36.0
+2 orders,963,22.3,4229274.0,27.3
+3 orders,415,9.6,2576845.0,16.6
+4 orders,174,4.0,1532883.0,9.9
+5+ orders,135,3.1,1572901.0,10.2

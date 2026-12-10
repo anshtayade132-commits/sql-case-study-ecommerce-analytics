@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SQL Case Study: E-commerce Analytics (ShopKart)</title>
+<meta name="description" content="18 SQL queries on a synthetic e-commerce database: joins, window functions, cohort retention, RFM, CAC and market basket analysis, each with a business insight.">
+<style>
+:root { --bg:#ffffff; --fg:#1f2937; --muted:#6b7280; --card:#f8fafc; --border:#e2e8f0; --accent:#1f3a5f; --accent-soft:#e8eef7; --good:#166534; --code:#f1f5f9; }
+@media (prefers-color-scheme: dark) { :root { --bg:#0f172a; --fg:#e5e7eb; --muted:#9ca3af; --card:#111c33; --border:#243049; --accent:#93b4e6; --accent-soft:#1b2a47; --good:#86efac; --code:#0b1325; } }
+* { box-sizing:border-box; }
+body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; background:var(--bg); color:var(--fg); line-height:1.55; }
+.wrap { max-width:980px; margin:0 auto; padding:32px 20px 64px; }
+h1 { color:var(--accent); font-size:2rem; margin:0 0 6px; }
+h2 { color:var(--accent); margin-top:40px; }
+h3 { margin:0; font-size:1.1rem; color:var(--accent); }
+.lead { color:var(--muted); font-size:1.05rem; margin-top:0; }
+.stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:12px; margin:24px 0; }
+.stat { background:var(--accent-soft); border-radius:10px; padding:14px; }
+.stat b { display:block; font-size:1.5rem; color:var(--accent); }
+.stat span { color:var(--muted); font-size:.85rem; }
+.card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:18px 20px; margin:20px 0; }
+.qhead { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
+.badge { font-size:.75rem; padding:3px 10px; border-radius:999px; background:var(--accent-soft); color:var(--accent); }
+.concepts { color:var(--muted); font-size:.88rem; margin:4px 0 10px; }
+.insight { margin-bottom:4px; }
+.action { color:var(--good); margin-top:4px; }
+details { margin:8px 0 14px; }
+summary { cursor:pointer; color:var(--accent); font-weight:600; }
+pre { background:var(--code); padding:14px; border-radius:8px; overflow-x:auto; font-size:.82rem; }
+.tablewrap { overflow-x:auto; max-height:380px; overflow-y:auto; border:1px solid var(--border); border-radius:8px; }
+table { border-collapse:collapse; width:100%; font-size:.85rem; }
+th, td { padding:6px 10px; text-align:left; border-bottom:1px solid var(--border); white-space:nowrap; }
+th { position:sticky; top:0; background:var(--accent-soft); color:var(--accent); }
+ol.nav { columns:2; column-gap:30px; padding-left:20px; }
+ol.nav li { margin:3px 0; }
+a { color:var(--accent); }
+.pill-list li { margin:6px 0; }
+footer { margin-top:48px; color:var(--muted); font-size:.85rem; }
+@media (max-width:640px) { ol.nav { columns:1; } h1 { font-size:1.6rem; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>SQL Case Study: E-commerce Analytics</h1>
+<p class="lead">18 business questions answered in SQL on a synthetic e-commerce database (ShopKart, a fictional Indian online retailer). Every query comes with the business question, the SQL, the real output, an insight and a recommended action.</p>
+<div class="stats">
+<div class="stat"><b>18</b><span>queries</span></div>
+<div class="stat"><b>6</b><span>related tables</span></div>
+<div class="stat"><b>7,749</b><span>orders</span></div>
+<div class="stat"><b>6,000</b><span>customers</span></div>
+<div class="stat"><b>INR 15.5M</b><span>revenue analysed</span></div>
+</div>
+<p><strong>Tools:</strong> SQL (SQLite dialect), Python for data generation and automation. <strong>Skills shown:</strong> joins, CTEs, window functions, cohort retention, RFM segmentation, unit economics, market basket analysis.</p>
+<p><a href="https://github.com/anshtayade132-commits/sql-case-study-ecommerce-analytics">View the code on GitHub</a>.</p>
+<h2>Key findings</h2>
+<ol class="pill-list"><li><strong>Fix the profit mix.</strong> Electronics is 34% of revenue but about 9% of profit; Fashion earns 46% of profit but loses 7 margin points to returns (Queries 02, 03).</li><li><strong>Reduce COD cancellations.</strong> COD cancels 5 times more often than UPI and drives 57% of all cancellations (Query 06).</li><li><strong>Reallocate marketing spend.</strong> Influencer and Paid Social return less than they cost, while Referral and Organic return 4x to 10x (Queries 05, 13, 16).</li><li><strong>Win the second purchase.</strong> 61% of buyers order once, repeat buyers produce 64% of revenue, and the natural gap is about 93 days (Queries 10, 12, 14, 15).</li><li><strong>Protect high-value customers.</strong> The top 10% of customers generate 42.5% of revenue and 1,041 proven repeat customers are inactive (Queries 11, 18).</li><li><strong>Bundle natural complements.</strong> Phone and skincare accessories show lifts of 6x to 21x (Query 17).</li></ol>
+<h2>All queries</h2>
+<ol class="nav"><li><a href="#q01">01. Monthly revenue, orders and average order value</a></li><li><a href="#q02">02. Top 10 products by revenue, with gross margin</a></li><li><a href="#q03">03. Category profitability after returns</a></li><li><a href="#q04">04. Revenue by city and acquisition channel (pivot)</a></li><li><a href="#q05">05. Signed-up customers who never completed a purchase</a></li><li><a href="#q06">06. Cancellation rate and cancelled value by payment method</a></li><li><a href="#q07">07. Month-over-month and year-over-year revenue growth</a></li><li><a href="#q08">08. Top 3 products in every category</a></li><li><a href="#q09">09. Cumulative revenue and 3-month moving average</a></li><li><a href="#q10">10. How long do customers wait between orders?</a></li><li><a href="#q11">11. Customer revenue concentration (Pareto analysis)</a></li><li><a href="#q12">12. Monthly cohort retention matrix</a></li><li><a href="#q13">13. 90-day repeat purchase rate by acquisition channel</a></li><li><a href="#q14">14. Purchase frequency distribution</a></li><li><a href="#q15">15. RFM customer segmentation</a></li><li><a href="#q16">16. Customer acquisition cost and return on marketing spend by channel</a></li><li><a href="#q17">17. Products frequently bought together (market basket analysis)</a></li><li><a href="#q18">18. At-risk high-value customers (win-back list)</a></li></ol>
+<h2>Analysis</h2>
+
+<section id="q01" class="card">
+  <div class="qhead"><h3>Query 01: Monthly revenue, orders and average order value</h3><span class="badge beginner">Beginner</span></div>
+  <p class="question"><strong>Business question.</strong> How is the business growing month by month, and is growth coming from more orders or bigger baskets?</p>
+  <p class="concepts">SQL concepts: JOIN, GROUP BY, COUNT(DISTINCT), date functions</p>
+  <details><summary>Show SQL</summary><pre><code>-- Query 01: Monthly revenue, orders and average order value
+-- Level: Beginner
+-- Business question: How is the business growing month by month, and is growth coming from more orders or bigger baskets?
+-- Concepts: JOIN, GROUP BY, COUNT(DISTINCT), date functions
+SELECT
+    strftime(&#x27;%Y-%m&#x27;, o.order_date)                                   AS month,
+    COUNT(DISTINCT o.order_id)                                        AS orders,
+    ROUND(SUM(oi.quantity * oi.unit_price), 0)                        AS revenue,
+    ROUND(SUM(oi.quantity * oi.unit_price) * 1.0
+          / COUNT(DISTINCT o.order_id), 0)                            AS avg_order_value
+FROM orders o
+JOIN order_items oi ON oi.order_id = o.order_id
+WHERE o.status = &#x27;completed&#x27;
+GROUP BY month
+ORDER BY month;
+</code></pre></details>
+  <div class="tablewrap"><table><thead><tr><th>month</th><th>orders</th><th>revenue</th><th>avg_order_value</th></tr></thead><tbody><tr><td>2024-01</td><td>56</td><td>111,100</td><td>1,984</td></tr><tr><td>2024-02</td><td>83</td><td>184,510</td><td>2,223</td></tr><tr><td>2024-03</td><td>125</td><td>289,800</td><td>2,318</td></tr><tr><td>2024-04</td><td>164</td><td>414,543</td><td>2,528</td></tr><tr><td>2024-05</td><td>188</td><td>354,909</td><td>1,888</td></tr><tr><td>2024-06</td><td>236</td><td>504,965</td><td>2,140</td></tr><tr><td>2024-07</td><td>226</td><td>537,696</td><td>2,379</td></tr><tr><td>2024-08</td><td>229</td><td>473,977</td><td>2,070</td></tr><tr><td>2024-09</td><td>262</td><td>554,374</td><td>2,116</td></tr><tr><td>2024-10</td><td>350</td><td>710,108</td><td>2,029</td></tr><tr><td>2024-11</td><td>314</td><td>737,026</td><td>2,347</td></tr><tr><td>2024-12</td><td>347</td><td>774,515</td><td>2,232</td></tr><tr><td>2025-01</td><td>309</td><td>656,141</td><td>2,123</td></tr><tr><td>2025-02</td><td>258</td><td>502,770</td><td>1,949</td></tr><tr><td>2025-03</td><td>295</td><td>620,363</td><td>2,103</td></tr><tr><td>2025-04</td><td>370</td><td>809,540</td><td>2,188</td></tr><tr><td>2025-05</td><td>367</td><td>851,515</td><td>2,320</td></tr><tr><td>2025-06</td><td>371</td><td>732,875</td><td>1,975</td></tr><tr><td>2025-07</td><td>383</td><td>945,656</td><td>2,469</td></tr><tr><td>2025-08</td><td>413</td><td>831,359</td><td>2,013</td></tr><tr><td>2025-09</td><td>413</td><td>842,444</td><td>2,040</td></tr><tr><td>2025-10</td><td>493</td><td>964,815</td><td>1,957</td></tr><tr><td>2025-11</td><td>537</td><td>1,084,753</td><td>2,020</td></tr><tr><td>2025-12</td><td>491</td><td>1,003,963</td><td>2,045</td></tr></tbody></table></div>
+  <p class="insight"><strong>Insight.</strong> Revenue grew from INR 111K in Jan 2024 to INR 1.0M in Dec 2025, INR 15.5M in total over two years. Average order value stayed in a narrow INR 1,900 to 2,500 band, so growth is almost entirely volume-driven (orders rose from 56 to 491 a month).</p>
+  <p class="action"><strong>Recommended action.</strong> Basket size is an untapped lever: test bundles and free-delivery thresholds to lift AOV.</p>
+</section>
+<section id="q02" class="card">
+  <div class="qhead"><h3>Query 02: Top 10 products by revenue, with gross margin</h3><span class="badge beginner">Beginner</span></div>
+  <p class="question"><strong>Business question.</strong> Which products drive revenue, and are they also the ones that make money?</p>
+  <p class="concepts">SQL concepts: multi-table JOIN, calculated columns, ORDER BY / LIMIT</p>
+  <details><summary>Show SQL</summary><pre><code>-- Query 02: Top 10 products by revenue, with gross margin
+-- Level: Beginner
+-- Business question: Which products drive revenue, and are they also the ones that make money?
+-- Concepts: multi-table JOIN, calculated columns, ORDER BY / LIMIT
+SELECT
+    p.product_name,
+    p.category,
+    SUM(oi.quantity)                                                   AS units_sold,
+    ROUND(SUM(oi.quantity * oi.unit_price), 0)                         AS revenue,
+    ROUND(SUM(oi.quantity * (oi.unit_price - p.unit_cost)), 0)         AS gross_profit,
+    ROUND(100.0 * SUM(oi.quantity * (oi.unit_price - p.unit_cost))
+          / SUM(oi.quantity * oi.unit_price), 1)                       AS margin_pct
+FROM order_items oi
+JOIN orders   o ON o.order_id   = oi.order_id
+JOIN products p ON p.product_id = oi.product_id
+WHERE o.status = &#x27;completed&#x27;
+GROUP BY p.product_id, p.product_name, p.category
+ORDER BY revenue DESC
+LIMIT 10;
+</code></pre></details>
+  <div class="tablewrap"><table><thead><tr><th>product_name</th><th>category</th><th>units_sold</th><th>revenue</th><th>gross_profit</th><th>margin_pct</th></tr></thead><tbody><tr><td>Smartphone 5G</td><td>Electronics</td><td>176</td><td>3,031,932</td><td>155,117</td><td>5.1</td></tr><tr><td>Running Shoes</td><td>Fashion</td><td>326</td><td>928,041</td><td>368,325</td><td>39.7</td></tr><tr><td>Dinner Set</td><td>Home</td><td>254</td><td>675,539</td><td>149,205</td><td>22.1</td></tr><tr><td>Kurta Set</td><td>Fashion</td><td>372</td><td>637,116</td><td>250,519</td><td>39.3</td></tr><tr><td>Smartwatch</td><td>Electronics</td><td>176</td><td>581,534</td><td>42,377</td><td>7.3</td></tr><tr><td>Cookware Set</td><td>Home</td><td>234</td><td>557,652</td><td>159,903</td><td>28.7</td></tr><tr><td>Backpack</td><td>Fashion</td><td>359</td><td>543,980</td><td>201,264</td><td>37</td></tr><tr><td>Slim Fit Jeans</td><td>Fashion</td><td>352</td><td>499,317</td><td>184,048</td><td>36.9</td></tr><tr><td>Hoodie</td><td>Fashion</td><td>355</td><td>439,517</td><td>194,034</td><td>44.1</td></tr><tr><td>Perfume</td><td>Beauty</td><td>351</td><td>397,768</td><td>150,247</td><td>37.8</td></tr></tbody></table></div>
+  <p class="insight"><strong>Insight.</strong> Smartphone 5G is the top product by revenue (INR 3.03M, about 20% of all revenue) but earns only a 5.1% margin, roughly INR 155K of gross profit. Running Shoes earns more profit (INR 368K) on less than a third of the revenue.</p>
+  <p class="action"><strong>Recommended action.</strong> Judge products on profit, not revenue. Keep smartphones as a traffic driver but pair them with high-margin accessories (see Query 17).</p>
+</section>
+<section id="q03" class="card">
+  <div class="qhead"><h3>Query 03: Category profitability after returns</h3><span class="badge intermediate">Intermediate</span></div>
+  <p class="question"><strong>Business question.</strong> Which categories look good on revenue but lose their profit once returns are counted?</p>
+  <p class="concepts">SQL concepts: CTE, LEFT JOIN, conditional aggregation with CASE</p>
+  <details><summary>Show SQL</summary><pre><code>-- Query 03: Category profitability after returns
+-- Level: Intermediate
+-- Business question: Which categories look good on revenue but lose their profit once returns are counted?
+-- Concepts: CTE, LEFT JOIN, conditional aggregation with CASE
+WITH sold AS (
+    SELECT p.category, oi.order_item_id, oi.quantity, oi.unit_price, p.unit_cost
+    FROM order_items oi
+    JOIN orders   o ON o.order_id   = oi.order_id
+    JOIN products p ON p.product_id = oi.product_id
+    WHERE o.status = &#x27;completed&#x27;
+)
+SELECT
+    s.category,
+    ROUND(SUM(s.quantity * s.unit_price), 0)                                         AS revenue,
+    ROUND(100.0 * SUM(s.quantity * (s.unit_price - s.unit_cost))
+          / SUM(s.quantity * s.unit_price), 1)                                       AS margin_pct,
+    ROUND(100.0 * COUNT(r.return_id) / COUNT(*), 1)                                  AS return_rate_pct,
+    ROUND(SUM(CASE WHEN r.return_id IS NULL
+                   THEN s.quantity * (s.unit_price - s.unit_cost) ELSE 0 END), 0)    AS profit_after_returns,
+    ROUND(100.0 * SUM(CASE WHEN r.return_id IS NULL
+                           THEN s.quantity * (s.unit_price - s.unit_cost) ELSE 0 END)
+          / SUM(s.quantity * s.unit_price), 1)                                       AS margin_after_returns_pct
+FROM sold s
+LEFT JOIN returns r ON r.order_item_id = s.order_item_id
+GROUP BY s.category
+ORDER BY profit_after_returns DESC;
+</code></pre></details>
+  <div class="tablewrap"><table><thead><tr><th>category</th><th>revenue</th><th>margin_pct</th><th>return_rate_pct</th><th>profit_after_returns</th><th>margin_after_returns_pct</th></tr></thead><tbody><tr><td>Fashion</td><td>4,404,884</td><td>40.6</td><td>17.6</td><td>1,482,365</td><td>33.7</td></tr><tr><td>Beauty</td><td>1,722,048</td><td>38.5</td><td>4</td><td>640,954</td><td>37.2</td></tr><tr><td>Home</td><td>2,547,996</td><td>25.8</td><td>5.4</td><td>618,994</td><td>24.3</td></tr><tr><td>Electronics</td><td>5,235,914</td><td>5.6</td><td>6.6</td><td>276,828</td><td>5.3</td></tr><tr><td>Books</td><td>542,669</td><td>20.8</td><td>1.3</td><td>111,160</td><td>20.5</td></tr><tr><td>Grocery</td><td>1,040,207</td><td>9.2</td><td>1.3</td><td>94,387</td><td>9.1</td></tr></tbody></table></div>
+  <p class="insight"><strong>Insight.</strong> Electronics is the largest category (INR 5.24M, 34% of revenue) but yields only INR 277K of profit after returns, about 9% of the total. Fashion produces INR 1.48M, around 46% of profit, yet its 17.6% return rate cuts its margin from 40.6% to 33.7%.</p>
+  <p class="action"><strong>Recommended action.</strong> Reduce Fashion returns (size guides, better product descriptions and photos): every point recovered goes almost straight to profit.</p>
+</section>
+<section id="q04" class="card">
+  <div class="qhead"><h3>Query 04: Revenue by city and acquisition channel (pivot)</h3><span class="badge intermediate">Intermediate</span></div>
+  <p class="question"><strong>Business question.</strong> Where does revenue come from geographically, and which channels matter in each city?</p>
+  <p class="concepts">SQL concepts: pivoting with CASE, multi-table JOIN, share of total with a window function</p>
+  <details><summary>Show SQL</summary><pre><code>-- Query 04: Revenue by city and acquisition channel (pivot)
+-- Level: Intermediate
+-- Business question: Where does revenue come from geographically, and which channels matter in each city?
+-- Concepts: pivoting with CASE, multi-table JOIN, share of total with a window function
+SELECT
+    c.city,
+    ROUND(SUM(CASE WHEN c.acquisition_channel = &#x27;Organic Search&#x27; THEN oi.quantity * oi.unit_price END), 0) AS organic_search,
+    ROUND(SUM(CASE WHEN c.acquisition_channel = &#x27;Paid Search&#x27;    THEN oi.quantity * oi.unit_price END), 0) AS paid_search,
+    ROUND(SUM(CASE WHEN c.acquisition_channel = &#x27;Paid Social&#x27;    THEN oi.quantity * oi.unit_price END), 0) AS paid_social,
+    ROUND(SUM(CASE WHEN c.acquisition_channel = &#x27;Referral&#x27;       THEN oi.quantity * oi.unit_price END), 0) AS referral,
+    ROUND(SUM(CASE WHEN c.acquisition_channel = &#x27;Influencer&#x27;     THEN oi.quantity * oi.unit_price END), 0) AS influencer,
+    ROUND(SUM(oi.quantity * oi.unit_price), 0)                                                             AS total_revenue,
+    ROUND(100.0 * SUM(oi.quantity * oi.unit_price)
+          / SUM(SUM(oi.quantity * oi.unit_price)) OVER (), 1)                                              AS share_of_total_pct
+FROM customers c
+JOIN orders      o  ON o.customer_id = c.customer_id
+JOIN order_items oi ON oi.order_id   = o.order_id
+WHERE o.status = &#x27;completed&#x27;
+GROUP BY c.city
+ORDER BY total_revenue DESC;
+</code></pre></details>
+  <div class="tablewrap"><table><thead><tr><th>city</th><th>organic_search</th><th>paid_search</th><th>paid_social</th><th>referral</th><th>influencer</th><th>total_revenue</th><th>share_of_total_pct</th></tr></thead><tbody><tr><td>Mumbai</td><td>1,110,019</td><td>580,224</td><td>502,984</td><td>632,487</td><td>224,748</td><td>3,050,462</td><td>19.7</td></tr><tr><td>Delhi</td><td>1,025,638</td><td>474,596</td><td>526,905</td><td>722,170</td><td>178,132</td><td>2,927,441</td><td>18.9</td></tr><tr><td>Bengaluru</td><td>754,117</td><td>457,016</td><td>327,485</td><td>529,894</td><td>195,308</td><td>2,263,820</td><td>14.6</td></tr><tr><td>Hyderabad</td><td>708,738</td><td>468,985</td><td>213,628</td><td>402,457</td><td>232,154</td><td>2,025,962</td><td>13.1</td></tr><tr><td>Pune</td><td>658,676</td><td>447,515</td><td>309,681</td><td>331,437</td><td>146,731</td><td>1,894,041</td><td>12.2</td></tr><tr><td>Chennai</td><td>371,814</td><td>220,092</td><td>185,026</td><td>337,022</td><td>114,105</td><td>1,228,059</td><td>7.9</td></tr><tr><td>Ahmedabad</td><td>416,631</td><td>246,708</td><td>168,976</td><td>283,377</td><td>92,457</td><td>1,208,149</td><td>7.8</td></tr><tr><td>Kolkata</td><td>293,958</td><td>142,412</td><td>125,847</td><td>253,143</td><td>80,425</td><td>895,785</td><td>5.8</td></tr></tbody></table></div>
+  <p class="insight"><strong>Insight.</strong> Mumbai and Delhi generate 38.6% of revenue, and the top five cities (adding Bengaluru, Hyderabad and Pune) account for 78.5%. Organic Search is the largest channel in all eight cities. Kolkata is the smallest market at 5.8%.</p>
+  <p class="action"><strong>Recommended action.</strong> Prioritise stock availability, delivery speed and local campaigns in the top five cities, and test whether Kolkata and Chennai are under-invested or simply smaller markets.</p>
+</section>
+<section id="q05" class="card">
+  <div class="qhead"><h3>Query 05: Signed-up customers who never completed a purchase</h3><span class="badge intermediate">Intermediate</span></div>
+  <p class="question"><strong>Business question.</strong> Which acquisition channels bring in sign-ups that never convert?</p>
+  <p class="concepts">SQL concepts: anti-join (LEFT JOIN ... IS NULL), subquery, conditional aggregation</p>
+  <details><summary>Show SQL</summary><pre><code>-- Query 05: Signed-up customers who never completed a purchase
+-- Level: Intermediate
+-- Business question: Which acquisition channels bring in sign-ups that never convert?
+-- Concepts: anti-join (LEFT JOIN ... IS NULL), subquery, conditional aggregation
+SELECT
+    c.acquisition_channel,
+    COUNT(*)                                                           AS signups,
+    SUM(CASE WHEN b.customer_id IS NULL THEN 1 ELSE 0 END)             AS never_purchased,
+    ROUND(100.0 * SUM(CASE WHEN b.customer_id IS NULL THEN 1 ELSE 0 END)
+          / COUNT(*), 1)                                               AS never_purchased_pct
+FROM customers c
+LEFT JOIN (
+    SELECT DISTINCT customer_id FROM orders WHERE status = &#x27;completed&#x27;
+) b ON b.customer_id = c.customer_id
+GROUP BY c.acquisition_channel
+ORDER BY never_purchased_pct DESC;
+</code></pre></details>
+  <div class="tablewrap"><table><thead><tr><th>acquisition_channel</th><th>signups</th><th>never_purchased</th><th>never_purchased_pct</th></tr></thead><tbody><tr><td>Influencer</td><td>857</td><td>385</td><td>44.9</td></tr><tr><td>Paid Social</td><td>1,460</td><td>589</td><td>40.3</td></tr><tr><td>Paid Search</td><td>1,248</td><td>345</td><td>27.6</td></tr><tr><td>Organic Search</td><td>1,642</td><td>283</td><td>17.2</td></tr><tr><td>Referral</td><td>793</td><td>84</td><td>10.6</td></tr></tbody></table></div>
+  <p class="insight"><strong>Insight.</strong> Influencer (44.9%) and Paid Social (40.3%) sign-ups most often never buy, versus 10.6% for Referral and 17.2% for Organic Search. About 974 of the 2,317 sign-ups from those two channels never completed a purchase.</p>
+  <p class="action"><strong>Recommended action.</strong> Add a first-purchase incentive and onboarding flow for social-sourced sign-ups, and judge those channels on purchases rather than sign-ups.</p>
+</section>
+<section id="q06" class="card">
+  <div class="qhead"><h3>Query 06: Cancellation rate and cancelled value by payment method</h3><span class="badge intermediate">Intermediate</span></div>
+  <p class="question"><strong>Business question.</strong> Is any payment method causing a disproportionate share of cancellations, and how much revenue is at stake?</p>
+  <p class="concepts">SQL concepts: CTE, conditional aggregation, rates</p>
+  <details><summary>Show SQL</summary><pre><code>-- Query 06: Cancellation rate and cancelled value by payment method
+-- Level: Intermediate
+-- Business question: Is any payment method causing a disproportionate share of cancellations, and how much revenue is at stake?
+-- Concepts: CTE, conditional aggregation, rates
+WITH order_value AS (
+    SELECT order_id, SUM(quantity * unit_price) AS value
+    FROM order_items
+    GROUP BY order_id
+)
+SELECT
+    o.payment_method,
+    COUNT(*)                                                                    AS orders,
+    SUM(CASE WHEN o.status = &#x27;cancelled&#x27; THEN 1 ELSE 0 END)                     AS cancelled_orders,
+    ROUND(100.0 * SUM(CASE WHEN o.status = &#x27;cancelled&#x27; THEN 1 ELSE 0 END)
+          / COUNT(*), 1)                                                        AS cancel_rate_pct,
+    ROUND(SUM(CASE WHEN o.status = &#x27;cancelled&#x27; THEN v.value ELSE 0 END), 0)     AS cancelled_value
+FROM orders o
+JOIN order_value v ON v.order_id = o.order_id
+GROUP BY o.payment_method
+ORDER BY cancel_rate_pct DESC;
+</code></pre></details>
+  <div class="tablewrap"><table><thead><tr><th>payment_method</th><th>orders</th><th>cancelled_orders</th><th>cancel_rate_pct</th><th>cancelled_value</th></tr></thead><tbody><tr><td>COD</td><td>1,655</td><td>266</td><td>16.1</td><td>595,978</td></tr><tr><td>NetBanking</td><td>374</td><td>18</td><td>4.8</td><td>61,486</td></tr><tr><td>Card</td><td>1,528</td><td>57</td><td>3.7</td><td>89,603</td></tr><tr><td>Wallet</td><td>653</td><td>23</td><td>3.5</td><td>36,481</td></tr><tr><td>UPI</td><td>3,539</td><td>105</td><td>3</td><td>203,097</td></tr></tbody></table></div>
+  <p class="insight"><strong>Insight.</strong> Cash on delivery cancels at 16.1%, against 3.0% for UPI, about 5 times higher. COD is 21% of orders but 57% of cancellations and 60% of cancelled order value (INR 596K).</p>
+  <p class="action"><strong>Recommended action.</strong> Nudge customers to prepaid methods (small prepaid discount), add OTP or phone confirmation for high-value COD orders. Halving the COD cancel rate would recover about 133 orders, roughly INR 298K, over the two years.</p>
+</section>
+<section id="q07" class="card">
+  <div class="qhead"><h3>Query 07: Month-over-month and year-over-year revenue growth</h3><span class="badge intermediate">Intermediate</span></div>
+  <p class="question"><strong>Business question.</strong> Are we growing after removing seasonality? Compare each month with last month and with the same month last year.</p>
+  <p class="concepts">SQL concepts: CTE, LAG() window function</p>
+  <details><summary>Show SQL</summary><pre><code>-- Query 07: Month-over-month and year-over-year revenue growth
+-- Level: Intermediate
+-- Business question: Are we growing after removing seasonality? Compare each month with last month and with the same month last year.
+-- Concepts: CTE, LAG() window function
+WITH monthly AS (
+    SELECT strftime(&#x27;%Y-%m&#x27;, o.order_date) AS month,
+           SUM(oi.quantity * oi.unit_price) AS revenue
+    FROM orders o
+    JOIN order_items oi ON oi.order_id = o.order_id
+    WHERE o.status = &#x27;completed&#x27;
+    GROUP BY month
+)
+SELECT
+    month,
+    ROUND(revenue, 0)                                                              AS revenue,
+    ROUND(100.0 * (revenue - LAG(revenue, 1)  OVER (ORDER BY month))
+          / LAG(revenue, 1)  OVER (ORDER BY month), 1)                             AS mom_growth_pct,
+    ROUND(100.0 * (revenue - LAG(revenue, 12) OVER (ORDER BY month))
+          / LAG(revenue, 12) OVER (ORDER BY month), 1)                             AS yoy_growth_pct
+FROM monthly
+ORDER BY month;
+</code></pre></details>
+  <div class="tablewrap"><table><thead><tr><th>month</th><th>revenue</th><th>mom_growth_pct</th><th>yoy_growth_pct</th></tr></thead><tbody><tr><td>2024-01</td><td>111,100</td><td>-</td><td>-</td></tr><tr><td>2024-02</td><td>184,510</td><td>66.1</td><td>-</td></tr><tr><td>2024-03</td><td>289,800</td><td>57.1</td><td>-</td></tr><tr><td>2024-04</td><td>414,543</td><td>43</td><td>-</td></tr><tr><td>2024-05</td><td>354,909</td><td>-14.4</td><td>-</td></tr><tr><td>2024-06</td><td>504,965</td><td>42.3</td><td>-</td></tr><tr><td>2024-07</td><td>537,696</td><td>6.5</td><td>-</td></tr><tr><td>2024-08</td><td>473,977</td><td>-11.9</td><td>-</td></tr><tr><td>2024-09</td><td>554,374</td><td>17</td><td>-</td></tr><tr><td>2024-10</td><td>710,108</td><td>28.1</td><td>-</td></tr><tr><td>2024-11</td><td>737,026</td><td>3.8</td><td>-</td></tr><tr><td>2024-12</td><td>774,515</td><td>5.1</td><td>-</td></tr><tr><td>2025-01</td><td>656,141</td><td>-15.3</td><td>490.6</td></tr><tr><td>2025-02</td><td>502,770</td><td>-23.4</td><td>172.5</td></tr><tr><td>2025-03</td><td>620,363</td><td>23.4</td><td>114.1</td></tr><tr><td>2025-04</td><td>809,540</td><td>30.5</td><td>95.3</td></tr><tr><td>2025-05</td><td>851,515</td><td>5.2</td><td>139.9</td></tr><tr><td>2025-06</td><td>732,875</td><td>-13.9</td><td>45.1</td></tr><tr><td>2025-07</td><td>945,656</td><td>29</td><td>75.9</td></tr><tr><td>2025-08</td><td>831,359</td><td>-12.1</td><td>75.4</td></tr><tr><td>2025-09</td><td>842,444</td><td>1.3</td><td>52</td></tr><tr><td>2025-10</td><td>964,815</td><td>14.5</td><td>35.9</td></tr><tr><td>2025-11</td><td>1,084,753</td><td>12.4</td><td>47.2</td></tr><tr><td>2025-12</td><td>1,003,963</td><td>-7.4</td><td>29.6</td></tr></tbody></table></div>
+  <p class="insight"><strong>Insight.</strong> Revenue rose 74% in 2025 versus 2024 (INR 9.85M vs INR 5.65M), but year-over-year growth is slowing as the base grows: 36% in Oct, 47% in Nov and 30% in Dec 2025. Early-2025 growth rates (for example +491% in Jan) are inflated by the tiny 2024 base, and month-over-month swings of -23% to +30% are mostly noise.</p>
+  <p class="action"><strong>Recommended action.</strong> Report growth on a rolling basis and set expectations for 30% to 50% annual growth rather than the triple-digit rates of the launch phase.</p>
+</section>
+<section id="q08" class="card">
+  <div class="qhead"><h3>Query 08: Top 3 products in every category</h3><span class="badge intermediate">Intermediate</span></div>
+  <p class="question"><strong>Business question.</strong> What are the hero products in each category that merchandising should protect and promote?</p>
+  <p class="concepts">SQL concepts: ROW_NUMBER() OVER (PARTITION BY ...), filtering on a window result with a CTE</p>
+  <details><summary>Show SQL</summary><pre><code>-- Query 08: Top 3 products in every category
+-- Level: Intermediate
+-- Business question: What are the hero products in each category that merchandising should protect and promote?
+-- Concepts: ROW_NUMBER() OVER (PARTITION BY ...), filtering on a window result with a CTE
+WITH product_revenue AS (
+    SELECT p.category, p.product_name,
+           SUM(oi.quantity * oi.unit_price) AS revenue
+    FROM order_items oi
+    JOIN orders   o ON o.order_id   = oi.order_id
+    JOIN products p ON p.product_id = oi.product_id
+    WHERE o.status = &#x27;completed&#x27;
+    GROUP BY p.category, p.product_name
+),
+ranked AS (
+    SELECT category, product_name, revenue,
+           ROW_NUMBER() OVER (PARTITION BY category ORDER BY revenue DESC) AS rank_in_category,
+           100.0 * revenue / SUM(revenue) OVER (PARTITION BY category)     AS share_of_category_pct
+    FROM product_revenue
+)
+SELECT category, rank_in_category, product_name,
+       ROUND(revenue, 0) AS revenue,
+       ROUND(share_of_category_pct, 1) AS share_of_category_pct
+FROM ranked
+WHERE rank_in_category &lt;= 3
+ORDER BY category, rank_in_category;
+</code></pre></details>
+  <div class="tablewrap"><table><thead><tr><th>category</th><th>rank_in_category</th><th>product_name</th><th>revenue</th><th>share_of_category_pct</th></tr></thead><tbody><tr><td>Beauty</td><td>1</td><td>Perfume</td><td>397,768</td><td>23.1</td></tr><tr><td>Beauty</td><td>2</td><td>Face Serum</td><td>244,654</td><td>14.2</td></tr><tr><td>Beauty</td><td>3</td><td>Sunscreen SPF 50</td><td>202,746</td><td>11.8</td></tr><tr><td>Books</td><td>1</td><td>Exam Prep Guide</td><td>109,254</td><td>20.1</td></tr><tr><td>Books</td><td>2</td><td>Cookbook</td><td>64,845</td><td>11.9</td></tr><tr><td>Books</td><td>3</td><td>Comics Pack</td><td>62,723</td><td>11.6</td></tr><tr><td>Electronics</td><td>1</td><td>Smartphone 5G</td><td>3,031,932</td><td>57.9</td></tr><tr><td>Electronics</td><td>2</td><td>Smartwatch</td><td>581,534</td><td>11.1</td></tr><tr><td>Electronics</td><td>3</td><td>Bluetooth Speaker</td><td>397,469</td><td>7.6</td></tr><tr><td>Fashion</td><td>1</td><td>Running Shoes</td><td>928,041</td><td>21.1</td></tr><tr><td>Fashion</td><td>2</td><td>Kurta Set</td><td>637,116</td><td>14.5</td></tr><tr><td>Fashion</td><td>3</td><td>Backpack</td><td>543,980</td><td>12.3</td></tr><tr><td>Grocery</td><td>1</td><td>Dry Fruit Mix</td><td>190,058</td><td>18.3</td></tr><tr><td>Grocery</td><td>2</td><td>Basmati Rice 5kg</td><td>177,923</td><td>17.1</td></tr><tr><td>Grocery</td><td>3</td><td>Almonds 500g</td><td>151,085</td><td>14.5</td></tr><tr><td>Home</td><td>1</td><td>Dinner Set</td><td>675,539</td><td>26.5</td></tr><tr><td>Home</td><td>2</td><td>Cookware Set</td><td>557,652</td><td>21.9</td></tr><tr><td>Home</td><td>3</td><td>Bedsheet Set</td><td>279,607</td><td>11</td></tr></tbody></table></div>
+  <p class="insight"><strong>Insight.</strong> Hero products are concentrated: Smartphone 5G is 57.9% of Electronics revenue, and in Home the Dinner Set and Cookware Set make up 48.4% of the category.</p>
+  <p class="action"><strong>Recommended action.</strong> Protect stock and pricing on hero products, and reduce single-product risk by promoting the second and third ranked items.</p>
+</section>
+<section id="q09" class="card">
+  <div class="qhead"><h3>Query 09: Cumulative revenue and 3-month moving average</h3><span class="badge intermediate">Intermediate</span></div>
+  <p class="question"><strong>Business question.</strong> What is the underlying revenue trend once monthly noise and seasonality are smoothed out?</p>
+  <p class="concepts">SQL concepts: running SUM and moving AVG with window frames (ROWS BETWEEN)</p>
+  <details><summary>Show SQL</summary><pre><code>-- Query 09: Cumulative revenue and 3-month moving average
+-- Level: Intermediate
+-- Business question: What is the underlying revenue trend once monthly noise and seasonality are smoothed out?
+-- Concepts: running SUM and moving AVG with window frames (ROWS BETWEEN)
+WITH monthly AS (
+    SELECT strftime(&#x27;%Y-%m&#x27;, o.order_date) AS month,
+           SUM(oi.quantity * oi.unit_price) AS revenue
+    FROM orders o
+    JOIN order_items oi ON oi.order_id = o.order_id
+    WHERE o.status = &#x27;completed&#x27;
+    GROUP BY month
+)
+SELECT
+    month,
+    ROUND(revenue, 0)                                                                   AS revenue,
+    ROUND(SUM(revenue) OVER (ORDER BY month ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW), 0) AS cumulative_revenue,
+    ROUND(AVG(revenue) OVER (ORDER BY month ROWS BETWEEN 2 PRECEDING AND CURRENT ROW), 0)         AS moving_avg_3m
+FROM monthly
+ORDER BY month;
+</code></pre></details>
+  <div class="tablewrap"><table><thead><tr><th>month</th><th>revenue</th><th>cumulative_revenue</th><th>moving_avg_3m</th></tr></thead><tbody><tr><td>2024-01</td><td>111,100</td><td>111,100</td><td>111,100</td></tr><tr><td>2024-02</td><td>184,510</td><td>295,610</td><td>147,805</td></tr><tr><td>2024-03</td><td>289,800</td><td>585,410</td><td>195,137</td></tr><tr><td>2024-04</td><td>414,543</td><td>999,953</td><td>296,284</td></tr><tr><td>2024-05</td><td>354,909</td><td>1,354,862</td><td>353,084</td></tr><tr><td>2024-06</td><td>504,965</td><td>1,859,826</td><td>424,805</td></tr><tr><td>2024-07</td><td>537,696</td><td>2,397,522</td><td>465,856</td></tr><tr><td>2024-08</td><td>473,977</td><td>2,871,499</td><td>505,546</td></tr><tr><td>2024-09</td><td>554,374</td><td>3,425,873</td><td>522,016</td></tr><tr><td>2024-10</td><td>710,108</td><td>4,135,981</td><td>579,486</td></tr><tr><td>2024-11</td><td>737,026</td><td>4,873,008</td><td>667,169</td></tr><tr><td>2024-12</td><td>774,515</td><td>5,647,523</td><td>740,550</td></tr><tr><td>2025-01</td><td>656,141</td><td>6,303,664</td><td>722,561</td></tr><tr><td>2025-02</td><td>502,770</td><td>6,806,434</td><td>644,475</td></tr><tr><td>2025-03</td><td>620,363</td><td>7,426,798</td><td>593,092</td></tr><tr><td>2025-04</td><td>809,540</td><td>8,236,338</td><td>644,224</td></tr><tr><td>2025-05</td><td>851,515</td><td>9,087,853</td><td>760,473</td></tr><tr><td>2025-06</td><td>732,875</td><td>9,820,728</td><td>797,977</td></tr><tr><td>2025-07</td><td>945,656</td><td>10,766,384</td><td>843,349</td></tr><tr><td>2025-08</td><td>831,359</td><td>11,597,743</td><td>836,630</td></tr><tr><td>2025-09</td><td>842,444</td><td>12,440,188</td><td>873,153</td></tr><tr><td>2025-10</td><td>964,815</td><td>13,405,002</td><td>879,539</td></tr><tr><td>2025-11</td><td>1,084,753</td><td>14,489,755</td><td>964,004</td></tr><tr><td>2025-12</td><td>1,003,963</td><td>15,493,718</td><td>1,017,844</td></tr></tbody></table></div>
+  <p class="insight"><strong>Insight.</strong> The 3-month moving average reached INR 1.02M in Dec 2025, up 37% on a year earlier, and it exposes a post-festive dip in early 2025 (INR 723K in Jan down to INR 593K in Mar) before recovery.</p>
+  <p class="action"><strong>Recommended action.</strong> Plan inventory and campaigns around the Q1 trough, for example with a February and March promotion calendar.</p>
+</section>
+<section id="q10" class="card">
+  <div class="qhead"><h3>Query 10: How long do customers wait between orders?</h3><span class="badge intermediate">Intermediate</span></div>
+  <p class="question"><strong>Business question.</strong> What is the natural repurchase cycle, so that win-back and reminder campaigns can be timed correctly?</p>
+  <p class="concepts">SQL concepts: ROW_NUMBER(), LAG() with PARTITION BY, date arithmetic with julianday()</p>
+  <details><summary>Show SQL</summary><pre><code>-- Query 10: How long do customers wait between orders?
+-- Level: Intermediate
+-- Business question: What is the natural repurchase cycle, so that win-back and reminder campaigns can be timed correctly?
+-- Concepts: ROW_NUMBER(), LAG() with PARTITION BY, date arithmetic with julianday()
+WITH seq AS (
+    SELECT
+        customer_id,
+        order_date,
+        ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY order_date, order_id) AS order_no,
+        LAG(order_date) OVER (PARTITION BY customer_id ORDER BY order_date, order_id) AS prev_order_date
+    FROM orders
+    WHERE status = &#x27;completed&#x27;
+)
+SELECT
+    order_no,
+    COUNT(*)                                                                   AS orders,
+    ROUND(AVG(julianday(order_date) - julianday(prev_order_date)), 1)          AS avg_days_since_previous_order
+FROM seq
+WHERE order_no BETWEEN 2 AND 6
+GROUP BY order_no
+ORDER BY order_no;
+</code></pre></details>
+  <div class="tablewrap"><table><thead><tr><th>order_no</th><th>orders</th><th>avg_days_since_previous_order</th></tr></thead><tbody><tr><td>2</td><td>1,687</td><td>93.3</td></tr><tr><td>3</td><td>724</td><td>89.1</td></tr><tr><td>4</td><td>309</td><td>78.3</td></tr><tr><td>5</td><td>135</td><td>69.3</td></tr><tr><td>6</td><td>70</td><td>64</td></tr></tbody></table></div>
+  <p class="insight"><strong>Insight.</strong> Customers wait about 93 days between their first and second order, and the gap shrinks to about 64 days by the sixth order, so loyalty speeds up repurchase.</p>
+  <p class="action"><strong>Recommended action.</strong> Trigger reminders and offers at roughly day 60 to 75 after an order, before the typical 93-day gap closes.</p>
+</section>
+<section id="q11" class="card">
+  <div class="qhead"><h3>Query 11: Customer revenue concentration (Pareto analysis)</h3><span class="badge advanced">Advanced</span></div>
+  <p class="question"><strong>Business question.</strong> How dependent is revenue on the best customers? What share comes from the top 10% and top 20%?</p>
+  <p class="concepts">SQL concepts: NTILE(), window function over an aggregate, cumulative share</p>
+  <details><summary>Show SQL</summary><pre><code>-- Query 11: Customer revenue concentration (Pareto analysis)
+-- Level: Advanced
+-- Business question: How dependent is revenue on the best customers? What share comes from the top 10% and top 20%?
+-- Concepts: NTILE(), window function over an aggregate, cumulative share
+WITH customer_revenue AS (
+    SELECT o.customer_id, SUM(oi.quantity * oi.unit_price) AS revenue
+    FROM orders o
+    JOIN order_items oi ON oi.order_id = o.order_id
+    WHERE o.status = &#x27;completed&#x27;
+    GROUP BY o.customer_id
+),
+deciles AS (
+    SELECT customer_id, revenue,
+           NTILE(10) OVER (ORDER BY revenue DESC) AS decile
+    FROM customer_revenue
+)
+SELECT
+    decile,
+    COUNT(*)                                                               AS customers,
+    ROUND(SUM(revenue), 0)                                                 AS revenue,
+    ROUND(100.0 * SUM(revenue) / (SELECT SUM(revenue) FROM customer_revenue), 1) AS share_pct,
+    ROUND(100.0 * SUM(SUM(revenue)) OVER (ORDER BY decile)
+          / (SELECT SUM(revenue) FROM customer_revenue), 1)                AS cumulative_share_pct
+FROM deciles
+GROUP BY decile
+ORDER BY decile;
+</code></pre></details>
+  <div class="tablewrap"><table><thead><tr><th>decile</th><th>customers</th><th>revenue</th><th>share_pct</th><th>cumulative_share_pct</th></tr></thead><tbody><tr><td>1</td><td>432</td><td>6,591,496</td><td>42.5</td><td>42.5</td></tr><tr><td>2</td><td>432</td><td>2,620,400</td><td>16.9</td><td>59.5</td></tr><tr><td>3</td><td>432</td><td>1,784,363</td><td>11.5</td><td>71</td></tr><tr><td>4</td><td>432</td><td>1,355,710</td><td>8.8</td><td>79.7</td></tr><tr><td>5</td><td>431</td><td>1,038,783</td><td>6.7</td><td>86.4</td></tr><tr><td>6</td><td>431</td><td>771,538</td><td>5</td><td>91.4</td></tr><tr><td>7</td><td>431</td><td>562,055</td><td>3.6</td><td>95</td></tr><tr><td>8</td><td>431</td><td>396,168</td><td>2.6</td><td>97.6</td></tr><tr><td>9</td><td>431</td><td>247,001</td><td>1.6</td><td>99.2</td></tr><tr><td>10</td><td>431</td><td>126,204</td><td>0.8</td><td>100</td></tr></tbody></table></div>
+  <p class="insight"><strong>Insight.</strong> Revenue is concentrated: the top 10% of customers (432 people) generate 42.5% of revenue and the top 20% generate 59.5%, while the bottom half contributes only 13.6%.</p>
+  <p class="action"><strong>Recommended action.</strong> Create a VIP or loyalty tier for the top decile and protect their service levels; losing a handful of these customers hurts far more than losing many low spenders.</p>
+</section>
+<section id="q12" class="card">
+  <div class="qhead"><h3>Query 12: Monthly cohort retention matrix</h3><span class="badge advanced">Advanced</span></div>
+  <p class="question"><strong>Business question.</strong> Of the customers who made their first purchase in a given month, what share come back 1, 2, 3 and 6 months later?</p>
+  <p class="concepts">SQL concepts: multi-step CTEs, cohort definition, month arithmetic, retention percentages</p>
+  <details><summary>Show SQL</summary><pre><code>-- Query 12: Monthly cohort retention matrix
+-- Level: Advanced
+-- Business question: Of the customers who made their first purchase in a given month, what share come back 1, 2, 3 and 6 months later?
+-- Concepts: multi-step CTEs, cohort definition, month arithmetic, retention percentages
+-- Note: a cell is NULL when that month has not happened yet for the cohort (data ends 2025-12-31).
+WITH first_order AS (
+    SELECT customer_id, strftime(&#x27;%Y-%m&#x27;, MIN(order_date)) AS cohort_month
+    FROM orders
+    WHERE status = &#x27;completed&#x27;
+    GROUP BY customer_id
+),
+activity AS (
+    SELECT DISTINCT customer_id, strftime(&#x27;%Y-%m&#x27;, order_date) AS activity_month
+    FROM orders
+    WHERE status = &#x27;completed&#x27;
+),
+joined AS (
+    SELECT f.cohort_month, a.customer_id,
+           (CAST(substr(a.activity_month, 1, 4) AS INTEGER) - CAST(substr(f.cohort_month, 1, 4) AS INTEGER)) * 12
+         + (CAST(substr(a.activity_month, 6, 2) AS INTEGER) - CAST(substr(f.cohort_month, 6, 2) AS INTEGER)) AS month_number
+    FROM first_order f
+    JOIN activity a ON a.customer_id = f.customer_id
+),
+counts AS (
+    SELECT cohort_month,
+           COUNT(DISTINCT CASE WHEN month_number = 0 THEN customer_id END) AS cohort_size,
+           COUNT(DISTINCT CASE WHEN month_number = 1 THEN customer_id END) AS m1,
+           COUNT(DISTINCT CASE WHEN month_number = 2 THEN customer_id END) AS m2,
+           COUNT(DISTINCT CASE WHEN month_number = 3 THEN customer_id END) AS m3,
+           COUNT(DISTINCT CASE WHEN month_number = 6 THEN customer_id END) AS m6
+    FROM joined
+    GROUP BY cohort_month
+)
+SELECT
+    cohort_month,
+    cohort_size,
+    CASE WHEN cohort_month &lt;= &#x27;2025-11&#x27; THEN ROUND(100.0 * m1 / cohort_size, 1) END AS month_1_pct,
+    CASE WHEN cohort_month &lt;= &#x27;2025-10&#x27; THEN ROUND(100.0 * m2 / cohort_size, 1) END AS month_2_pct,
+    CASE WHEN cohort_month &lt;= &#x27;2025-09&#x27; THEN ROUND(100.0 * m3 / cohort_size, 1) END AS month_3_pct,
+    CASE WHEN cohort_month &lt;= &#x27;2025-06&#x27; THEN ROUND(100.0 * m6 / cohort_size, 1) END AS month_6_pct
+FROM counts
+ORDER BY cohort_month;
+</code></pre></details>
+  <div class="tablewrap"><table><thead><tr><th>cohort_month</th><th>cohort_size</th><th>month_1_pct</th><th>month_2_pct</th><th>month_3_pct</th><th>month_6_pct</th></tr></thead><tbody><tr><td>2024-01</td><td>55</td><td>1.8</td><td>3.6</td><td>9.1</td><td>7.3</td></tr><tr><td>2024-02</td><td>77</td><td>5.2</td><td>10.4</td><td>10.4</td><td>3.9</td></tr><tr><td>2024-03</td><td>115</td><td>9.6</td><td>7</td><td>7</td><td>3.5</td></tr><tr><td>2024-04</td><td>134</td><td>7.5</td><td>7.5</td><td>6</td><td>3.7</td></tr><tr><td>2024-05</td><td>147</td><td>9.5</td><td>11.6</td><td>10.2</td><td>6.1</td></tr><tr><td>2024-06</td><td>184</td><td>13</td><td>3.8</td><td>7.1</td><td>4.3</td></tr><tr><td>2024-07</td><td>143</td><td>12.6</td><td>9.1</td><td>17.5</td><td>6.3</td></tr><tr><td>2024-08</td><td>155</td><td>3.2</td><td>12.3</td><td>11.6</td><td>0.6</td></tr><tr><td>2024-09</td><td>187</td><td>16</td><td>10.2</td><td>9.6</td><td>5.9</td></tr><tr><td>2024-10</td><td>185</td><td>9.7</td><td>11.4</td><td>5.4</td><td>4.3</td></tr><tr><td>2024-11</td><td>176</td><td>14.8</td><td>6.3</td><td>5.1</td><td>6.8</td></tr><tr><td>2024-12</td><td>214</td><td>9.3</td><td>5.6</td><td>7.9</td><td>4.7</td></tr><tr><td>2025-01</td><td>194</td><td>9.3</td><td>4.1</td><td>5.2</td><td>8.2</td></tr><tr><td>2025-02</td><td>156</td><td>9</td><td>9</td><td>7.1</td><td>3.8</td></tr><tr><td>2025-03</td><td>196</td><td>11.7</td><td>7.7</td><td>7.1</td><td>6.1</td></tr><tr><td>2025-04</td><td>208</td><td>8.2</td><td>6.7</td><td>5.8</td><td>9.1</td></tr><tr><td>2025-05</td><td>213</td><td>9.4</td><td>8.9</td><td>7</td><td>8.9</td></tr><tr><td>2025-06</td><td>206</td><td>8.3</td><td>8.7</td><td>7.8</td><td>9.2</td></tr><tr><td>2025-07</td><td>209</td><td>14.4</td><td>9.1</td><td>12</td><td>-</td></tr><tr><td>2025-08</td><td>232</td><td>7.8</td><td>12.5</td><td>9.1</td><td>-</td></tr><tr><td>2025-09</td><td>234</td><td>13.7</td><td>11.5</td><td>11.5</td><td>-</td></tr><tr><td>2025-10</td><td>211</td><td>16.6</td><td>9.5</td><td>-</td><td>-</td></tr><tr><td>2025-11</td><td>250</td><td>12.4</td><td>-</td><td>-</td><td>-</td></tr><tr><td>2025-12</td><td>233</td><td>-</td><td>-</td><td>-</td><td>-</td></tr></tbody></table></div>
+  <p class="insight"><strong>Insight.</strong> On average 10.7% of first-time buyers purchase again in the following month, and typically 4% to 9% are still active in month 6; retention decays slowly rather than collapsing, consistent with the roughly 93-day repurchase cycle. Cohorts from Jul to Oct 2025 look somewhat better (month 1 up to 16.6%), but cohorts of about 200 customers make single cells noisy.</p>
+  <p class="action"><strong>Recommended action.</strong> Aim a second-purchase campaign at days 30 to 90 instead of waiting for customers to lapse, and keep tracking recent cohorts to confirm the improvement.</p>
+</section>
+<section id="q13" class="card">
+  <div class="qhead"><h3>Query 13: 90-day repeat purchase rate by acquisition channel</h3><span class="badge advanced">Advanced</span></div>
+  <p class="question"><strong>Business question.</strong> Which channels bring customers who actually come back, not just buy once?</p>
+  <p class="concepts">SQL concepts: CTEs, self-join on orders, conditional MAX flag, observation-window control</p>
+  <details><summary>Show SQL</summary><pre><code>-- Query 13: 90-day repeat purchase rate by acquisition channel
+-- Level: Advanced
+-- Business question: Which channels bring customers who actually come back, not just buy once?
+-- Concepts: CTEs, self-join on orders, conditional MAX flag, observation-window control
+-- Note: only customers whose first order is at least 90 days before the end of the data are included.
+WITH first_order AS (
+    SELECT customer_id, MIN(order_date) AS first_date
+    FROM orders
+    WHERE status = &#x27;completed&#x27;
+    GROUP BY customer_id
+    HAVING MIN(order_date) &lt;= &#x27;2025-10-02&#x27;
+),
+repeat_flag AS (
+    SELECT f.customer_id,
+           MAX(CASE WHEN julianday(o.order_date) - julianday(f.first_date) BETWEEN 1 AND 90
+                    THEN 1 ELSE 0 END) AS repeated
+    FROM first_order f
+    JOIN orders o ON o.customer_id = f.customer_id AND o.status = &#x27;completed&#x27;
+    GROUP BY f.customer_id
+)
+SELECT
+    c.acquisition_channel,
+    COUNT(*)                                          AS first_time_buyers,
+    SUM(r.repeated)                                   AS repeat_buyers_90d,
+    ROUND(100.0 * SUM(r.repeated) / COUNT(*), 1)      AS repeat_rate_90d_pct
+FROM repeat_flag r
+JOIN customers c ON c.customer_id = r.customer_id
+GROUP BY c.acquisition_channel
+ORDER BY repeat_rate_90d_pct DESC;
+</code></pre></details>
+  <div class="tablewrap"><table><thead><tr><th>acquisition_channel</th><th>first_time_buyers</th><th>repeat_buyers_90d</th><th>repeat_rate_90d_pct</th></tr></thead><tbody><tr><td>Referral</td><td>598</td><td>246</td><td>41.1</td></tr><tr><td>Organic Search</td><td>1,136</td><td>344</td><td>30.3</td></tr><tr><td>Paid Search</td><td>767</td><td>175</td><td>22.8</td></tr><tr><td>Influencer</td><td>404</td><td>56</td><td>13.9</td></tr><tr><td>Paid Social</td><td>729</td><td>96</td><td>13.2</td></tr></tbody></table></div>
+  <p class="insight"><strong>Insight.</strong> Referral customers are 3.1 times as likely to repeat within 90 days as Paid Social customers (41.1% vs 13.2%). Organic Search is 30.3%, Paid Search 22.8%, Influencer 13.9%.</p>
+  <p class="action"><strong>Recommended action.</strong> Invest in the referral programme (better rewards, easier sharing) and treat Paid Social and Influencer customers as needing a dedicated retention journey.</p>
+</section>
+<section id="q14" class="card">
+  <div class="qhead"><h3>Query 14: Purchase frequency distribution</h3><span class="badge intermediate">Intermediate</span></div>
+  <p class="question"><strong>Business question.</strong> What share of buyers purchase only once, and how much revenue do repeat buyers contribute?</p>
+  <p class="concepts">SQL concepts: nested aggregation, CASE bucketing, share of total with a window function</p>
+  <details><summary>Show SQL</summary><pre><code>-- Query 14: Purchase frequency distribution
+-- Level: Intermediate
+-- Business question: What share of buyers purchase only once, and how much revenue do repeat buyers contribute?
+-- Concepts: nested aggregation, CASE bucketing, share of total with a window function
+WITH customer_orders AS (
+    SELECT o.customer_id,
+           COUNT(DISTINCT o.order_id)          AS orders,
+           SUM(oi.quantity * oi.unit_price)    AS revenue
+    FROM orders o
+    JOIN order_items oi ON oi.order_id = o.order_id
+    WHERE o.status = &#x27;completed&#x27;
+    GROUP BY o.customer_id
+)
+SELECT
+    CASE WHEN orders &gt;= 5 THEN &#x27;5+ orders&#x27; ELSE orders || &#x27; order&#x27; || CASE WHEN orders &gt; 1 THEN &#x27;s&#x27; ELSE &#x27;&#x27; END END AS frequency_bucket,
+    COUNT(*)                                                         AS customers,
+    ROUND(100.0 * COUNT(*) / SUM(COUNT(*)) OVER (), 1)               AS pct_of_customers,
+    ROUND(SUM(revenue), 0)                                           AS revenue,
+    ROUND(100.0 * SUM(revenue) / SUM(SUM(revenue)) OVER (), 1)       AS pct_of_revenue
+FROM customer_orders
+GROUP BY MIN(orders, 5)
+ORDER BY MIN(orders, 5);
+</code></pre></details>
+  <div class="tablewrap"><table><thead><tr><th>frequency_bucket</th><th>customers</th><th>pct_of_customers</th><th>revenue</th><th>pct_of_revenue</th></tr></thead><tbody><tr><td>1 order</td><td>2,627</td><td>60.9</td><td>5,581,814</td><td>36</td></tr><tr><td>2 orders</td><td>963</td><td>22.3</td><td>4,229,274</td><td>27.3</td></tr><tr><td>3 orders</td><td>415</td><td>9.6</td><td>2,576,845</td><td>16.6</td></tr><tr><td>4 orders</td><td>174</td><td>4</td><td>1,532,883</td><td>9.9</td></tr><tr><td>5+ orders</td><td>135</td><td>3.1</td><td>1,572,901</td><td>10.2</td></tr></tbody></table></div>
+  <p class="insight"><strong>Insight.</strong> 60.9% of buyers have ordered only once and generate 36.0% of revenue. Repeat buyers (2+ orders) are 39.1% of customers but 64.0% of revenue, and the 3.1% with 5+ orders deliver 10.2% of revenue.</p>
+  <p class="action"><strong>Recommended action.</strong> The cheapest growth lever is converting one-time buyers into repeat buyers; set a target such as lifting the repeat share from 39% to 45%.</p>
+</section>
+<section id="q15" class="card">
+  <div class="qhead"><h3>Query 15: RFM customer segmentation</h3><span class="badge advanced">Advanced</span></div>
+  <p class="question"><strong>Business question.</strong> Which customer segments should get VIP treatment, win-back offers or a second-order nudge?</p>
+  <p class="concepts">SQL concepts: Recency/Frequency/Monetary scoring, NTILE(), CASE segmentation, CTE chain</p>
+  <details><summary>Show SQL</summary><pre><code>-- Query 15: RFM customer segmentation
+-- Level: Advanced
+-- Business question: Which customer segments should get VIP treatment, win-back offers or a second-order nudge?
+-- Concepts: Recency/Frequency/Monetary scoring, NTILE(), CASE segmentation, CTE chain
+-- Reference date for recency: 2025-12-31.
+WITH base AS (
+    SELECT o.customer_id,
+           julianday(&#x27;2025-12-31&#x27;) - julianday(MAX(o.order_date)) AS recency_days,
+           COUNT(DISTINCT o.order_id)                             AS frequency,
+           SUM(oi.quantity * oi.unit_price)                       AS monetary
+    FROM orders o
+    JOIN order_items oi ON oi.order_id = o.order_id
+    WHERE o.status = &#x27;completed&#x27;
+    GROUP BY o.customer_id
+),
+scored AS (
+    SELECT *,
+           NTILE(4) OVER (ORDER BY recency_days DESC) AS r_score,      -- 4 = most recent
+           CASE WHEN frequency &gt;= 4 THEN 4 WHEN frequency = 3 THEN 3
+                WHEN frequency = 2 THEN 2 ELSE 1 END  AS f_score,
+           NTILE(4) OVER (ORDER BY monetary)          AS m_score       -- 4 = highest spend
+    FROM base
+),
+segmented AS (
+    SELECT *,
+           CASE WHEN r_score &gt;= 3 AND f_score &gt;= 3 THEN &#x27;1 Champions&#x27;
+                WHEN r_score &lt;= 2 AND f_score &gt;= 3 THEN &#x27;2 At-risk loyal&#x27;
+                WHEN r_score &gt;= 3 AND f_score = 2  THEN &#x27;3 Potential loyalists&#x27;
+                WHEN r_score &gt;= 3 AND f_score = 1  THEN &#x27;4 Recent one-time buyers&#x27;
+                ELSE &#x27;5 Lapsed / low engagement&#x27; END AS segment
+    FROM scored
+)
+SELECT
+    segment,
+    COUNT(*)                                                    AS customers,
+    ROUND(100.0 * COUNT(*) / SUM(COUNT(*)) OVER (), 1)          AS pct_of_customers,
+    ROUND(SUM(monetary), 0)                                     AS revenue,
+    ROUND(100.0 * SUM(monetary) / SUM(SUM(monetary)) OVER (), 1) AS pct_of_revenue,
+    ROUND(AVG(monetary), 0)                                     AS avg_spend,
+    ROUND(AVG(recency_days), 0)                                 AS avg_days_since_last_order
+FROM segmented
+GROUP BY segment
+ORDER BY segment;
+</code></pre></details>
+  <div class="tablewrap"><table><thead><tr><th>segment</th><th>customers</th><th>pct_of_customers</th><th>revenue</th><th>pct_of_revenue</th><th>avg_spend</th><th>avg_days_since_last_order</th></tr></thead><tbody><tr><td>1 Champions</td><td>497</td><td>11.5</td><td>3,845,507</td><td>24.8</td><td>7,737</td><td>75</td></tr><tr><td>2 At-risk loyal</td><td>227</td><td>5.3</td><td>1,837,123</td><td>11.9</td><td>8,093</td><td>356</td></tr><tr><td>3 Potential loyalists</td><td>533</td><td>12.4</td><td>2,330,273</td><td>15</td><td>4,372</td><td>88</td></tr><tr><td>4 Recent one-time buyers</td><td>1,126</td><td>26.1</td><td>2,389,618</td><td>15.4</td><td>2,122</td><td>95</td></tr><tr><td>5 Lapsed / low engagement</td><td>1,931</td><td>44.8</td><td>5,091,197</td><td>32.9</td><td>2,637</td><td>427</td></tr></tbody></table></div>
+  <p class="insight"><strong>Insight.</strong> Champions are 11.5% of customers and 24.8% of revenue. &#x27;At-risk loyal&#x27; customers (227 people, average spend INR 8,093, the highest of any segment) have been inactive for about a year. 1,126 recent one-time buyers have not yet placed a second order, and 44.8% of customers are lapsed or low engagement.</p>
+  <p class="action"><strong>Recommended action.</strong> VIP treatment for Champions, win-back offers for At-risk loyal, and an automated second-order nudge for Recent one-time buyers.</p>
+</section>
+<section id="q16" class="card">
+  <div class="qhead"><h3>Query 16: Customer acquisition cost and return on marketing spend by channel</h3><span class="badge advanced">Advanced</span></div>
+  <p class="question"><strong>Business question.</strong> Which channels are worth the money? Compare CAC with the gross profit each channel&#x27;s customers have produced.</p>
+  <p class="concepts">SQL concepts: joining three independent aggregates (CTEs), unit economics (CAC, profit per customer, return on spend)</p>
+  <details><summary>Show SQL</summary><pre><code>-- Query 16: Customer acquisition cost and return on marketing spend by channel
+-- Level: Advanced
+-- Business question: Which channels are worth the money? Compare CAC with the gross profit each channel&#x27;s customers have produced.
+-- Concepts: joining three independent aggregates (CTEs), unit economics (CAC, profit per customer, return on spend)
+-- Note: spend covers 2024-01 to 2025-12. Profit is lifetime profit to 2025-12-31, so recent customers have had less time to earn.
+WITH spend AS (
+    SELECT channel, SUM(spend) AS total_spend
+    FROM marketing_spend
+    GROUP BY channel
+),
+signups AS (
+    SELECT acquisition_channel AS channel, COUNT(*) AS customers
+    FROM customers
+    GROUP BY acquisition_channel
+),
+profit AS (
+    SELECT c.acquisition_channel AS channel,
+           SUM(oi.quantity * oi.unit_price)                       AS revenue,
+           SUM(oi.quantity * (oi.unit_price - p.unit_cost))       AS gross_profit
+    FROM customers c
+    JOIN orders      o  ON o.customer_id = c.customer_id AND o.status = &#x27;completed&#x27;
+    JOIN order_items oi ON oi.order_id   = o.order_id
+    JOIN products    p  ON p.product_id  = oi.product_id
+    GROUP BY c.acquisition_channel
+)
+SELECT
+    s.channel,
+    g.customers,
+    ROUND(s.total_spend, 0)                           AS marketing_spend,
+    ROUND(s.total_spend / g.customers, 0)             AS cac,
+    ROUND(pr.revenue / g.customers, 0)                AS revenue_per_customer,
+    ROUND(pr.gross_profit / g.customers, 0)           AS gross_profit_per_customer,
+    ROUND(pr.gross_profit / s.total_spend, 2)         AS gross_profit_per_rupee_spent
+FROM spend s
+JOIN signups g ON g.channel = s.channel
+JOIN profit pr ON pr.channel = s.channel
+ORDER BY gross_profit_per_rupee_spent DESC;
+</code></pre></details>
+  <div class="tablewrap"><table><thead><tr><th>channel</th><th>customers</th><th>marketing_spend</th><th>cac</th><th>revenue_per_customer</th><th>gross_profit_per_customer</th><th>gross_profit_per_rupee_spent</th></tr></thead><tbody><tr><td>Organic Search</td><td>1,642</td><td>122,533</td><td>75</td><td>3,252</td><td>748</td><td>10.02</td></tr><tr><td>Referral</td><td>793</td><td>210,695</td><td>266</td><td>4,404</td><td>1,064</td><td>4.01</td></tr><tr><td>Paid Search</td><td>1,248</td><td>542,649</td><td>435</td><td>2,434</td><td>550</td><td>1.26</td></tr><tr><td>Paid Social</td><td>1,460</td><td>703,157</td><td>482</td><td>1,617</td><td>382</td><td>0.79</td></tr><tr><td>Influencer</td><td>857</td><td>598,577</td><td>698</td><td>1,475</td><td>344</td><td>0.49</td></tr></tbody></table></div>
+  <p class="insight"><strong>Insight.</strong> Organic Search returns INR 10.02 of gross profit per rupee spent and Referral INR 4.01. Paid Search is marginal at 1.26. Paid Social (0.79) and Influencer (0.49) return less than they cost: together they absorbed INR 1.30M of spend and produced about INR 0.85M of gross profit, a shortfall of roughly INR 0.45M before any other costs.</p>
+  <p class="action"><strong>Recommended action.</strong> Cap Influencer and Paid Social budgets, reinvest in Referral and Paid Search tests, and re-check in six months because the newest customers have not yet matured.</p>
+</section>
+<section id="q17" class="card">
+  <div class="qhead"><h3>Query 17: Products frequently bought together (market basket analysis)</h3><span class="badge advanced">Advanced</span></div>
+  <p class="question"><strong>Business question.</strong> Which product pairs should be bundled, cross-sold on the product page or placed together in recommendations?</p>
+  <p class="concepts">SQL concepts: self-join on order_items, support / confidence / lift</p>
+  <details><summary>Show SQL</summary><pre><code>-- Query 17: Products frequently bought together (market basket analysis)
+-- Level: Advanced
+-- Business question: Which product pairs should be bundled, cross-sold on the product page or placed together in recommendations?
+-- Concepts: self-join on order_items, support / confidence / lift
+WITH basket AS (
+    SELECT DISTINCT oi.order_id, oi.product_id
+    FROM order_items oi
+    JOIN orders o ON o.order_id = oi.order_id
+    WHERE o.status = &#x27;completed&#x27;
+),
+totals AS (SELECT COUNT(DISTINCT order_id) AS total_orders FROM basket),
+product_orders AS (
+    SELECT product_id, COUNT(*) AS orders_with_product FROM basket GROUP BY product_id
+),
+pairs AS (
+    SELECT a.product_id AS product_a, b.product_id AS product_b, COUNT(*) AS orders_together
+    FROM basket a
+    JOIN basket b ON a.order_id = b.order_id AND a.product_id &lt; b.product_id
+    GROUP BY a.product_id, b.product_id
+    HAVING COUNT(*) &gt;= 15
+)
+SELECT
+    pa.product_name                                                                  AS product_a,
+    pb.product_name                                                                  AS product_b,
+    p.orders_together,
+    ROUND(100.0 * p.orders_together / poa.orders_with_product, 1)                    AS pct_of_a_orders_with_b,
+    ROUND(1.0 * p.orders_together * t.total_orders
+          / (poa.orders_with_product * pob.orders_with_product), 1)                  AS lift
+FROM pairs p
+JOIN products pa        ON pa.product_id  = p.product_a
+JOIN products pb        ON pb.product_id  = p.product_b
+JOIN product_orders poa ON poa.product_id = p.product_a
+JOIN product_orders pob ON pob.product_id = p.product_b
+CROSS JOIN totals t
+ORDER BY p.orders_together DESC
+LIMIT 10;
+</code></pre></details>
+  <div class="tablewrap"><table><thead><tr><th>product_a</th><th>product_b</th><th>orders_together</th><th>pct_of_a_orders_with_b</th><th>lift</th></tr></thead><tbody><tr><td>Moisturiser</td><td>Sunscreen SPF 50</td><td>133</td><td>34</td><td>6.4</td></tr><tr><td>Face Wash</td><td>Moisturiser</td><td>115</td><td>39.5</td><td>7.4</td></tr><tr><td>Shampoo</td><td>Conditioner</td><td>108</td><td>47.8</td><td>10.7</td></tr><tr><td>Smartphone 5G</td><td>Phone Case</td><td>93</td><td>62.4</td><td>20.7</td></tr><tr><td>Running Shoes</td><td>Sports Socks (3 pack)</td><td>90</td><td>35.4</td><td>6.8</td></tr><tr><td>Slim Fit Jeans</td><td>Leather Belt</td><td>72</td><td>26.6</td><td>5.5</td></tr><tr><td>Smartphone 5G</td><td>Screen Guard</td><td>66</td><td>44.3</td><td>16.5</td></tr><tr><td>Face Wash</td><td>Sunscreen SPF 50</td><td>52</td><td>17.9</td><td>3.4</td></tr><tr><td>Phone Case</td><td>Screen Guard</td><td>46</td><td>20.9</td><td>7.8</td></tr><tr><td>Tea 500g</td><td>Instant Coffee</td><td>41</td><td>20.5</td><td>5.7</td></tr></tbody></table></div>
+  <p class="insight"><strong>Insight.</strong> Strong complements exist: 62.4% of Smartphone 5G orders also include a Phone Case (lift 20.7), 47.8% of Shampoo orders include Conditioner (lift 10.7), and Moisturiser appears with both Face Wash and Sunscreen. A lift above 1 means the pair is bought together more often than chance would predict.</p>
+  <p class="action"><strong>Recommended action.</strong> Launch bundles: a phone accessory bundle and a skincare routine bundle (Face Wash, Moisturiser, Sunscreen), and show them as &#x27;frequently bought together&#x27; on product pages.</p>
+</section>
+<section id="q18" class="card">
+  <div class="qhead"><h3>Query 18: At-risk high-value customers (win-back list)</h3><span class="badge advanced">Advanced</span></div>
+  <p class="question"><strong>Business question.</strong> Which proven repeat customers have gone quiet for 90+ days and should be contacted first?</p>
+  <p class="concepts">SQL concepts: CTE, HAVING, date arithmetic, COUNT(*) OVER () to report the size of the whole list</p>
+  <details><summary>Show SQL</summary><pre><code>-- Query 18: At-risk high-value customers (win-back list)
+-- Level: Advanced
+-- Business question: Which proven repeat customers have gone quiet for 90+ days and should be contacted first?
+-- Concepts: CTE, HAVING, date arithmetic, COUNT(*) OVER () to report the size of the whole list
+-- Reference date: 2025-12-31.
+WITH customer_summary AS (
+    SELECT o.customer_id,
+           COUNT(DISTINCT o.order_id)                          AS orders,
+           SUM(oi.quantity * oi.unit_price)                    AS revenue,
+           MAX(o.order_date)                                   AS last_order_date
+    FROM orders o
+    JOIN order_items oi ON oi.order_id = o.order_id
+    WHERE o.status = &#x27;completed&#x27;
+    GROUP BY o.customer_id
+    HAVING COUNT(DISTINCT o.order_id) &gt;= 2
+)
+SELECT
+    cs.customer_id,
+    c.city,
+    c.acquisition_channel,
+    cs.orders,
+    ROUND(cs.revenue, 0)                                              AS lifetime_revenue,
+    cs.last_order_date,
+    CAST(julianday(&#x27;2025-12-31&#x27;) - julianday(cs.last_order_date) AS INTEGER) AS days_since_last_order,
+    COUNT(*) OVER ()                                                  AS total_customers_on_list
+FROM customer_summary cs
+JOIN customers c ON c.customer_id = cs.customer_id
+WHERE julianday(&#x27;2025-12-31&#x27;) - julianday(cs.last_order_date) &gt; 90
+ORDER BY cs.revenue DESC
+LIMIT 20;
+</code></pre></details>
+  <div class="tablewrap"><table><thead><tr><th>customer_id</th><th>city</th><th>acquisition_channel</th><th>orders</th><th>lifetime_revenue</th><th>last_order_date</th><th>days_since_last_order</th><th>total_customers_on_list</th></tr></thead><tbody><tr><td>1824</td><td>Pune</td><td>Organic Search</td><td>4</td><td>60,241</td><td>2024-09-06</td><td>481</td><td>1,041</td></tr><tr><td>5710</td><td>Hyderabad</td><td>Organic Search</td><td>2</td><td>58,402</td><td>2025-04-11</td><td>264</td><td>1,041</td></tr><tr><td>3942</td><td>Hyderabad</td><td>Influencer</td><td>2</td><td>56,053</td><td>2024-07-29</td><td>520</td><td>1,041</td></tr><tr><td>4139</td><td>Hyderabad</td><td>Paid Search</td><td>2</td><td>54,141</td><td>2025-07-26</td><td>158</td><td>1,041</td></tr><tr><td>721</td><td>Delhi</td><td>Organic Search</td><td>8</td><td>47,628</td><td>2024-12-10</td><td>386</td><td>1,041</td></tr><tr><td>4884</td><td>Delhi</td><td>Paid Social</td><td>2</td><td>46,731</td><td>2025-02-26</td><td>308</td><td>1,041</td></tr><tr><td>2898</td><td>Mumbai</td><td>Organic Search</td><td>4</td><td>44,471</td><td>2024-11-13</td><td>413</td><td>1,041</td></tr><tr><td>2564</td><td>Pune</td><td>Referral</td><td>4</td><td>43,556</td><td>2024-07-05</td><td>544</td><td>1,041</td></tr><tr><td>4501</td><td>Mumbai</td><td>Organic Search</td><td>4</td><td>41,346</td><td>2024-11-28</td><td>398</td><td>1,041</td></tr><tr><td>2028</td><td>Hyderabad</td><td>Paid Search</td><td>2</td><td>40,094</td><td>2025-01-19</td><td>346</td><td>1,041</td></tr><tr><td>4200</td><td>Mumbai</td><td>Referral</td><td>3</td><td>39,923</td><td>2025-08-27</td><td>126</td><td>1,041</td></tr><tr><td>1882</td><td>Delhi</td><td>Referral</td><td>2</td><td>39,815</td><td>2025-09-28</td><td>94</td><td>1,041</td></tr><tr><td>5682</td><td>Delhi</td><td>Referral</td><td>6</td><td>31,124</td><td>2025-02-18</td><td>316</td><td>1,041</td></tr><tr><td>65</td><td>Ahmedabad</td><td>Paid Search</td><td>6</td><td>30,283</td><td>2025-09-09</td><td>113</td><td>1,041</td></tr><tr><td>3029</td><td>Chennai</td><td>Organic Search</td><td>4</td><td>27,892</td><td>2025-07-31</td><td>153</td><td>1,041</td></tr><tr><td>1419</td><td>Hyderabad</td><td>Organic Search</td><td>3</td><td>27,460</td><td>2025-03-30</td><td>276</td><td>1,041</td></tr><tr><td>1914</td><td>Ahmedabad</td><td>Referral</td><td>4</td><td>27,198</td><td>2025-09-10</td><td>112</td><td>1,041</td></tr><tr><td>2375</td><td>Delhi</td><td>Referral</td><td>2</td><td>26,278</td><td>2025-06-05</td><td>209</td><td>1,041</td></tr><tr><td>5996</td><td>Bengaluru</td><td>Organic Search</td><td>3</td><td>26,100</td><td>2024-10-30</td><td>427</td><td>1,041</td></tr><tr><td>401</td><td>Mumbai</td><td>Organic Search</td><td>6</td><td>25,880</td><td>2025-09-21</td><td>101</td><td>1,041</td></tr></tbody></table></div>
+  <p class="insight"><strong>Insight.</strong> 1,041 repeat customers (2+ orders) have been silent for more than 90 days. Together they have spent INR 6.05M, 39% of all revenue, and the top 20 alone are worth INR 795K. 15 of the top 20 came through Organic Search or Referral.</p>
+  <p class="action"><strong>Recommended action.</strong> Run personal win-back outreach to the top 20 to 50 by value (offer plus category recommendation) and track the reactivation rate.</p>
+</section>
+<footer>Fictional company and synthetic data generated with a fixed random seed, so every result is reproducible. Built by Ansh Tayade.</footer>
+</div>
+</body>
+</html>
